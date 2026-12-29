@@ -142,7 +142,9 @@ document.getElementById('btnGuardar').addEventListener('click', function() {
   }).then(function(r) { return r.json(); }).then(function(res) {
     btn.disabled = false; btn.textContent = 'Guardar firma';
     if (res && res.ok) {
-      okBox.innerHTML = 'Firma de <b>' + nombre + '</b> guardada correctamente. Ya no necesita hacer nada más.';
+      okBox.innerHTML = 'Firma de <b>' + nombre + '</b> guardada correctamente.<br><br>' +
+        '<img src="' + png + '" alt="Firma" style="max-width:100%;background:#fff;border:1px solid #cfe3d4;border-radius:8px;padding:6px;">' +
+        '<br><a href="' + png + '" download="firma-' + nombre.replace(/\s+/g, '-') + '.png" style="display:inline-block;margin-top:10px;background:#14532d;color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;text-decoration:none;">Descargar PNG</a>';
       okBox.style.display = 'block';
     } else {
       errBox.textContent = 'No se pudo guardar. Intente de nuevo.';
