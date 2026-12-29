@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Firma — ServiciosPR</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; background: #111; color: #1a1a1a; min-height: 100svh; padding: 20px 14px 40px; }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  h1 { color: #fff; font-size: 26px; margin: 8px 0 6px; }
+  .sub { color: #bbb; font-size: 15px; line-height: 1.45; margin-bottom: 18px; }
+  .sheet { background: #fff; border-radius: 14px; padding: 20px 18px 22px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  input[type="text"] { width: 100%; border: none; border-bottom: 2px solid #ddd; font-size: 17px; padding: 8px 2px; margin-bottom: 18px; outline: none; background: transparent; }
+  input[type="text"]:focus { border-bottom-color: #c8102e; }
+  .padbox { position: relative; border: 1px solid #eee; border-radius: 8px; background: #fff; }
+  canvas { display: block; width: 100%; height: 240px; touch-action: none; border-radius: 8px; }
+  .linea { position: absolute; left: 14px; right: 14px; bottom: 44px; border-bottom: 2px solid #999; pointer-events: none; }
+  .x { position: absolute; left: 16px; bottom: 16px; font-size: 20px; color: #888; pointer-events: none; }
+  .xf { position: absolute; left: 42px; bottom: 18px; font-size: 15px; color: #888; font-style: italic; pointer-events: none; }
+  .hint { text-align: center; color: #999; font-size: 13px; margin-top: 10px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  button { border: none; border-radius: 999px; padding: 14px 22px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .primary { background: #c8102e; color: #fff; flex: 1 1 180px; }
+  .ghost { background: #fff; color: #444; border: 2px solid #ddd !important; flex: 0 1 auto; }
+  button:disabled { opacity: .5; }
+  .ok { display: none; margin-top: 16px; background: #e8f6ec; border: 1px solid #9fd3ae; color: #14532d; border-radius: 10px; padding: 14px 16px; font-size: 15px; line-height: 1.45; }
+  .err { display: none; margin-top: 16px; background: #fdecec; border: 1px solid #f0b4b4; color: #7f1d1d; border-radius: 10px; padding: 14px 16px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Firma aquí</h1>
+  <p class="sub">Firme con el dedo o el mouse sobre la línea. Al guardar, la firma se envía como imagen PNG con fondo transparente.</p>
+  <div class="sheet">
+    <label for="nombre">Nombre de quien firma</label>
+    <input type="text" id="nombre" placeholder="Ej. María Torres" autocomplete="name">
+    <div class="padbox">
+      <canvas id="pad"></canvas>
+      <div class="linea"></div>
+      <div class="x">✕</div>
+      <div class="xf">Firma</div>
+    </div>
+    <p class="hint">Dibuje la firma sobre la línea</p>
+    <div class="btns">
+      <button class="primary" id="btnGuardar">Guardar firma</button>
+      <button class="ghost" id="btnDeshacer">Deshacer trazo</button>
+      <button class="ghost" id="btnBorrar">Borrar todo</button>
+    </div>
+    <div class="ok" id="okBox"></div>
+    <div class="err" id="errBox"></div>
+  </div>
+</div>
+<script>
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxyQh7r3rejcDsx65TsrLUyJFmNh-GcCr50wIo9KxTVkT7hBobEno1kHAKx6xtSElo/exec';
+var canvas = document.getElementById('pad');
+var ctx = canvas.getContext('2d');
+var trazos = [];       // lista de trazos; cada trazo = lista de puntos
+var actual = null;
+var dpr = Math.max(2, window.devicePixelRatio || 1);
+
+function dimensionar() {
+  var r = canvas.getBoundingClientRect();
+  canvas.width = Math.round(r.width * dpr);
+  canvas.height = Math.round(240 * dpr);
+  repintar();
+}
+function repintar() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#14213d';
+  ctx.lineWidth = 2.4 * dpr;
+  trazos.forEach(function(t) {
+    if (t.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(t[0].x, t[0].y);
+    for (var i = 1; i < t.length - 1; i++) {
+      var mx = (t[i].x + t[i + 1].x) / 2, my = (t[i].y + t[i + 1].y) / 2;
+      ctx.quadraticCurveTo(t[i].x, t[i].y, mx, my);
+    }
+    ctx.stroke();
+  });
+}
+function punto(ev) {
+  var r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * dpr, y: (ev.clientY - r.top) * dpr };
+}
+canvas.addEventListener('pointerdown', function(ev) {
+  ev.preventDefault();
+  canvas.setPointerCapture(ev.pointerId);
+  actual = [punto(ev)];
+  trazos.push(actual);
+});
+canvas.addEventListener('pointermove', function(ev) {
+  if (!actual) return;
+  actual.push(punto(ev));
+  repintar();
+});
+['pointerup', 'pointercancel'].forEach(function(t) {
+  canvas.addEventListener(t, function() { actual = null; });
+});
+document.getElementById('btnDeshacer').addEventListener('click', function() { trazos.pop(); repintar(); });
+document.getElementById('btnBorrar').addEventListener('click', function() { trazos = []; repintar(); });
+
+function firmaPNG() {
+  // recorta al trazo y exporta con fondo transparente
+  var img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  var minX = 1e9, minY = 1e9, maxX = -1, maxY = -1;
+  for (var y = 0; y < canvas.height; y++) {
+    for (var x = 0; x < canvas.width; x++) {
+      if (img[(y * canvas.width + x) * 4 + 3] > 10) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  var pad = 12 * dpr;
+  minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+  maxX = Math.min(canvas.width - 1, maxX + pad); maxY = Math.min(canvas.height - 1, maxY + pad);
+  var out = document.createElement('canvas');
+  out.width = maxX - minX + 1; out.height = maxY - minY + 1;
+  out.getContext('2d').drawImage(canvas, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+  return out.toDataURL('image/png');
+}
+
+document.getElementById('btnGuardar').addEventListener('click', function() {
+  var okBox = document.getElementById('okBox');
+  var errBox = document.getElementById('errBox');
+  okBox.style.display = 'none'; errBox.style.display = 'none';
+  var nombre = document.getElementById('nombre').value.trim();
+  var png = firmaPNG();
+  if (!png) { errBox.textContent = 'El área de firma está vacía. Firme primero.'; errBox.style.display = 'block'; return; }
+  if (!nombre) { errBox.textContent = 'Escriba el nombre de quien firma.'; errBox.style.display = 'block'; return; }
+  var btn = document.getElementById('btnGuardar');
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  fetch(SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ nombre: nombre, png: png })
+  }).then(function(r) { return r.json(); }).then(function(res) {
+    btn.disabled = false; btn.textContent = 'Guardar firma';
+    if (res && res.ok) {
+      okBox.innerHTML = 'Firma de <b>' + nombre + '</b> guardada correctamente. Ya no necesita hacer nada más.';
+      okBox.style.display = 'block';
+    } else {
+      errBox.textContent = 'No se pudo guardar. Intente de nuevo.';
+      errBox.style.display = 'block';
+    }
+  }).catch(function() {
+    btn.disabled = false; btn.textContent = 'Guardar firma';
+    errBox.textContent = 'No se pudo guardar. Revise su conexión e intente de nuevo.';
+    errBox.style.display = 'block';
+  });
+});
+window.addEventListener('resize', dimensionar);
+dimensionar();
+</script>
+</body>
+</html>
